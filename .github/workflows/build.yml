@@ -11,28 +11,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and ldid
+        run: brew install xcodegen ldid
 
-      - name: Generate Xcode Project
-        run: xcodegen generate
-
-      - name: Build Unsigned App
+      - name: Generate and Build App
         run: |
+          PROJ_DIR=$(dirname $(find . -name "project.yml" | head -n 1))
+          cd "$PROJ_DIR"
+          xcodegen generate
           xcodebuild -project USBFlex.xcodeproj \
-            -scheme USBFlex \
+            -target USBFlex \
             -configuration Release \
             -sdk iphoneos \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            CONFIGURATION_BUILD_DIR=build
+            CONFIGURATION_BUILD_DIR="$PWD/build"
 
       - name: Package IPA
         run: |
+          PROJ_DIR=$(dirname $(find . -name "project.yml" | head -n 1))
+          cd "$PROJ_DIR"
           mkdir -p Payload
           cp -r build/USBFlex.app Payload/
-          zip -r USBFlex.ipa Payload/
+          ldid -S Payload/USBFlex.app/USBFlex
+          zip -ry "$GITHUB_WORKSPACE/USBFlex.ipa" Payload/
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
