@@ -1,4 +1,4 @@
-name: Build IPA
+name: Build Test IPA
 
 on:
   push:
@@ -11,34 +11,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install XcodeGen and ldid
+      - name: Install tools
         run: brew install xcodegen ldid
 
-      - name: Generate and Build App
+      - name: Build and Package IPA
         run: |
-          PROJ_DIR=$(dirname $(find . -name "project.yml" | head -n 1))
-          cd "$PROJ_DIR"
           xcodegen generate
-          xcodebuild -project USBFlex.xcodeproj \
-            -target USBFlex \
+          xcodebuild -project TestApp.xcodeproj \
+            -target TestApp \
             -configuration Release \
             -sdk iphoneos \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             CONFIGURATION_BUILD_DIR="$PWD/build"
-
-      - name: Package IPA
-        run: |
-          PROJ_DIR=$(dirname $(find . -name "project.yml" | head -n 1))
-          cd "$PROJ_DIR"
           mkdir -p Payload
-          cp -r build/USBFlex.app Payload/
-          ldid -S Payload/USBFlex.app/USBFlex
-          zip -ry "$GITHUB_WORKSPACE/USBFlex.ipa" Payload/
+          cp -r build/TestApp.app Payload/
+          ldid -S Payload/TestApp.app/TestApp
+          zip -ry TestApp.ipa Payload/
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: USBFlex-IPA
-          path: USBFlex.ipa
+          name: TestApp-IPA
+          path: TestApp.ipa
