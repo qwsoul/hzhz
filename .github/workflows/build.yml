@@ -1,4 +1,4 @@
-name: Build Test IPA
+name: Build IPA
 
 on:
   push:
@@ -11,27 +11,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install tools
-        run: brew install xcodegen ldid
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
-      - name: Build and Package IPA
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned App
         run: |
-          xcodegen generate
-          xcodebuild -project TestApp.xcodeproj \
-            -target TestApp \
+          xcodebuild -project USBFlex.xcodeproj \
+            -scheme USBFlex \
             -configuration Release \
             -sdk iphoneos \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            CONFIGURATION_BUILD_DIR="$PWD/build"
+            CONFIGURATION_BUILD_DIR=build
+
+      - name: Package IPA
+        run: |
           mkdir -p Payload
-          cp -r build/TestApp.app Payload/
-          ldid -S Payload/TestApp.app/TestApp
-          zip -ry TestApp.ipa Payload/
+          cp -r build/USBFlex.app Payload/
+          zip -r USBFlex.ipa Payload/
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: TestApp-IPA
-          path: TestApp.ipa
+          name: USBFlex-IPA
+          path: USBFlex.ipa
