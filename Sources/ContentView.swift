@@ -22,31 +22,33 @@ struct PlasmaView: View {
     let pals: [[Color]] = [[.cyan, .purple, .blue, .pink], [.green, .mint, .teal, .yellow], [.orange, .red, .pink, .purple]]
     
     var body: some View {
-        ZStack {
-            TimelineView(.animation) { tl in
-                Canvas { ctx, sz in draw(ctx: ctx, sz: sz, t: tl.date.timeIntervalSinceReferenceDate) }
-            }
-            .ignoresSafeArea()
-            .gesture(DragGesture(minimumDistance: 0).onChanged { touch = $0.location })
-            
-            VStack {
-                HStack {
-                    Text("🌌 PLASMA LAB").font(.system(.headline, design: .monospaced)).padding(8).background(Color.black.opacity(0.6)).cornerRadius(10)
-                    Spacer()
-                    Button("ЦВЕТ") {
-                        pal = (pal + 1) % pals.count
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        GeometryReader { g in
+            ZStack {
+                TimelineView(.animation) { tl in
+                    Canvas { ctx, sz in draw(ctx: ctx, sz: sz, t: tl.date.timeIntervalSinceReferenceDate) }
+                }
+                .ignoresSafeArea()
+                .gesture(DragGesture(minimumDistance: 0).onChanged { touch = $0.location })
+                
+                VStack {
+                    HStack {
+                        Text("🌌 PLASMA LAB").font(.system(.headline, design: .monospaced)).padding(8).background(Color.black.opacity(0.6)).cornerRadius(10)
+                        Spacer()
+                        Button("ЦВЕТ") {
+                            pal = (pal + 1) % pals.count
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        }
+                        .font(.system(.caption, design: .monospaced)).bold().padding(10).background(Color.black.opacity(0.6)).cornerRadius(10)
                     }
-                    .font(.system(.caption, design: .monospaced)).bold().padding(10).background(Color.black.opacity(0.6)).cornerRadius(10)
+                    .padding(.horizontal).padding(.top, 50)
+                    Spacer()
+                    Button(action: { savePhoto(sz: g.size) }) {
+                        Label("СОХРАНИТЬ В ФОТО", systemImage: "arrow.down.to.line")
+                            .font(.system(.subheadline, design: .monospaced)).bold().foregroundColor(.black)
+                            .padding().frame(maxWidth: .infinity).background(Color.cyan).cornerRadius(14)
+                    }
+                    .padding(.horizontal, 24).padding(.bottom, 30)
                 }
-                .padding(.horizontal).padding(.top, 50)
-                Spacer()
-                Button(action: savePhoto) {
-                    Label("СОХРАНИТЬ В ФОТО", systemImage: "arrow.down.to.line")
-                        .font(.system(.subheadline, design: .monospaced)).bold().foregroundColor(.black)
-                        .padding().frame(maxWidth: .infinity).background(Color.cyan).cornerRadius(14)
-                }
-                .padding(.horizontal, 24).padding(.bottom, 30)
             }
         }
         .alert("Сохранено в Фото!", isPresented: $saved) { Button("Ок", role: .cancel) {} }
@@ -64,8 +66,7 @@ struct PlasmaView: View {
         }
     }
     
-    func savePhoto() {
-        let sz = UIScreen.main.bounds.size
+    func savePhoto(sz: CGSize) {
         let img = UIGraphicsImageRenderer(size: sz).image { c in
             UIColor.black.setFill(); c.fill(CGRect(origin: .zero, size: sz))
             let cols = pals[pal].map { UIColor($0) }
@@ -95,37 +96,38 @@ struct GameView: View {
     @State private var play = false
     @State private var over = false
     @State private var tick = 0
-    let timer = Timer.publish(every: 0.02, on: .main, in: .common).autoconnect()
     
     var body: some View {
         GeometryReader { g in
-            ZStack {
-                Color.black.ignoresSafeArea()
-                ForEach(lasers) { l in Capsule().fill(Color.cyan).frame(width: 4, height: 18).position(x: l.x, y: l.y) }
-                ForEach(enemies) { e in RoundedRectangle(cornerRadius: 6).stroke(Color.pink, lineWidth: 3).background(Color.pink.opacity(0.25)).frame(width: e.s, height: e.s).rotationEffect(.degrees(Double(e.y))).position(x: e.x, y: e.y) }
-                Image(systemName: "paperplane.fill").font(.system(size: 36)).foregroundColor(.green).rotationEffect(.degrees(-45)).position(x: px, y: max(100, g.size.height - 90))
-                
-                VStack {
-                    HStack { Text("SCORE: \(score)"); Spacer(); Text("BEST: \(best)") }
-                        .font(.system(.headline, design: .monospaced)).foregroundColor(.cyan).padding(.horizontal, 24).padding(.top, 55)
-                    Spacer()
-                }
-                
-                if !play {
-                    VStack(spacing: 16) {
-                        Text(over ? "💥 GAME OVER" : "🚀 NEON BLASTER").font(.system(.title, design: .monospaced)).bold().foregroundColor(over ? .pink : .cyan)
-                        if over { Text("Счет: \(score)").font(.system(.title3, design: .monospaced)).foregroundColor(.white) }
-                        Button(over ? "ИГРАТЬ СНОВА" : "СТАРТ") {
-                            px = g.size.width / 2; enemies.removeAll(); lasers.removeAll(); score = 0; over = false; play = true
-                            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-                        }
-                        .font(.system(.headline, design: .monospaced)).bold().foregroundColor(.black).padding(.horizontal, 36).padding(.vertical, 14).background(Color.green).cornerRadius(12)
+            TimelineView(.periodic(from: .now, by: 0.02)) { tl in
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    ForEach(lasers) { l in Capsule().fill(Color.cyan).frame(width: 4, height: 18).position(x: l.x, y: l.y) }
+                    ForEach(enemies) { e in RoundedRectangle(cornerRadius: 6).stroke(Color.pink, lineWidth: 3).background(Color.pink.opacity(0.25)).frame(width: e.s, height: e.s).rotationEffect(.degrees(Double(e.y))).position(x: e.x, y: e.y) }
+                    Image(systemName: "paperplane.fill").font(.system(size: 36)).foregroundColor(.green).rotationEffect(.degrees(-45)).position(x: px, y: max(100, g.size.height - 90))
+                    
+                    VStack {
+                        HStack { Text("SCORE: \(score)"); Spacer(); Text("BEST: \(best)") }
+                            .font(.system(.headline, design: .monospaced)).foregroundColor(.cyan).padding(.horizontal, 24).padding(.top, 55)
+                        Spacer()
                     }
-                    .padding(30).background(Color.white.opacity(0.1)).cornerRadius(20)
+                    
+                    if !play {
+                        VStack(spacing: 16) {
+                            Text(over ? "💥 GAME OVER" : "🚀 NEON BLASTER").font(.system(.title, design: .monospaced)).bold().foregroundColor(over ? .pink : .cyan)
+                            if over { Text("Счет: \(score)").font(.system(.title3, design: .monospaced)).foregroundColor(.white) }
+                            Button(over ? "ИГРАТЬ СНОВА" : "СТАРТ") {
+                                px = g.size.width / 2; enemies.removeAll(); lasers.removeAll(); score = 0; over = false; play = true
+                                UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                            }
+                            .font(.system(.headline, design: .monospaced)).bold().foregroundColor(.black).padding(.horizontal, 36).padding(.vertical, 14).background(Color.green).cornerRadius(12)
+                        }
+                        .padding(30).background(Color.white.opacity(0.1)).cornerRadius(20)
+                    }
                 }
+                .onChange(of: tl.date) { _, _ in if play { step(g.size) } }
             }
             .gesture(DragGesture(minimumDistance: 0).onChanged { if play { px = min(max($0.location.x, 30), max(60, g.size.width - 30)) } })
-            .onReceive(timer) { _ in if play { step(g.size) } }
         }
     }
     
