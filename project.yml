@@ -1,46 +1,24 @@
-name: Build IPA
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: macos-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Install XcodeGen and ldid
-        run: |
-          brew install xcodegen ldid
-
-      - name: Generate Xcode project
-        run: |
-          xcodegen generate
-
-      - name: Build .app
-        run: |
-          xcodebuild -project USBFlex.xcodeproj \
-            -target USBFlex \
-            -sdk iphoneos \
-            -configuration Release \
-            CONFIGURATION_BUILD_DIR=build/Release-iphoneos \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: Package and fake-sign IPA
-        run: |
-          mkdir -p Payload
-          cp -r build/Release-iphoneos/USBFlex.app Payload/
-          ldid -S Payload/USBFlex.app/USBFlex
-          zip -ry USBFlex.ipa Payload
-
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: USBFlex-IPA
-          path: USBFlex.ipa
+name: USBFlex
+options:
+  bundleIdPrefix: com.rofl
+targets:
+  USBFlex:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rofl.usbflex
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "USBFlex"
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+        VALIDATE_WORKSPACE: NO
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
