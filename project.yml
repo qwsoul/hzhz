@@ -24,10 +24,10 @@ jobs:
       - name: Build .app
         run: |
           xcodebuild -project USBFlex.xcodeproj \
-            -scheme USBFlex \
+            -target USBFlex \
             -sdk iphoneos \
             -configuration Release \
-            -derivedDataPath build \
+            CONFIGURATION_BUILD_DIR=build/Release-iphoneos \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
@@ -35,7 +35,7 @@ jobs:
       - name: Package and fake-sign IPA
         run: |
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/USBFlex.app Payload/
+          cp -r build/Release-iphoneos/USBFlex.app Payload/
           ldid -S Payload/USBFlex.app/USBFlex
           zip -ry USBFlex.ipa Payload
 
