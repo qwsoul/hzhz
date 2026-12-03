@@ -152,3 +152,180 @@ struct ShaderWallpaperView: View {
         savedAlert = true
     }
 }
+
+struct Enemy: Identifiable {
+    let id = UUID()
+    var x: CGFloat
+    var y: CGFloat
+    var size: CGFloat
+    var speed: CGFloat
+}
+
+struct Laser: Identifiable {
+    let id = UUID()
+    var x: CGFloat
+    var y: CGFloat
+}
+
+struct NeonGameView: View {
+    @State private var playerX: CGFloat = 180
+    @State private var enemies: [Enemy] = []
+    @State private var lasers: [Laser] = []
+    @State private var score = 0
+    @State private var highScore = 0
+    @State private var isPlaying = false
+    @State private var isGameOver = false
+    @State private var tickCount = 0
+    
+    let timer = Timer.publish(every: 0.02, on: .main, in: .common).autoconnect()
+    
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black.ignoresSafeArea()
+                
+                ForEach(lasers) { laser in
+                    Capsule()
+                        .fill(Color.cyan)
+                        .frame(width: 4, height: 18)
+                        .position(x: laser.x, y: laser.y)
+                }
+                
+                ForEach(enemies) { enemy in
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.pink, lineWidth: 3)
+                        .background(Color.pink.opacity(0.25))
+                        .frame(width: enemy.size, height: enemy.size)
+                        .rotationEffect(.degrees(Double(enemy.y)))
+                        .position(x: enemy.x, y: enemy.y)
+                }
+                
+                Image(systemName: "paperplane.fill")
+                    .font(.system(size: 36))
+                    .foregroundColor(.green)
+                    .rotationEffect(.degrees(-45))
+                    .position(x: playerX, y: max(100, geo.size.height - 90))
+                
+                VStack {
+                    HStack {
+                        Text("SCORE: \(score)")
+                        Spacer()
+                        Text("BEST: \(highScore)")
+                    }
+                    .font(.system(.headline, design: .monospaced))
+                    .foregroundColor(.cyan)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 55)
+                    Spacer()
+                }
+                if !isPlaying {
+                    VStack(spacing: 16) {
+                        Text(isGameOver ? "💥 GAME OVER" : "🚀 NEON BLASTER")
+                            .font(.system(.title, design: .monospaced))
+                            .bold()
+                            .foregroundColor(isGameOver ? .pink : .cyan)
+                        
+                        if isGameOver {
+                            Text("Счет: \(score)")
+                                .font(.system(.title3, design: .monospaced))
+                                .foregroundColor(.white)
+                        }
+                        
+                        Button(action: { startGame(width: geo.size.width) }) {
+                            Text(isGameOver ? "ИГРАТЬ СНОВА" : "СТАРТ")
+                                .font(.system(.headline, design: .monospaced))
+                                .bold()
+                                .foregroundColor(.black)
+                                .padding(.horizontal, 36)
+                                .padding(.vertical, 14)
+                                .background(Color.green)
+                                .cornerRadius(12)
+                        }
+                    }
+                    .padding(30)
+                    .background(Color.white.opacity(0.1))
+                    .cornerRadius(20)
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if isPlaying {
+                            playerX = min(max(value.location.x, 30), max(60, geo.size.width - 30))
+                        }
+                    }
+            )
+            .onReceive(timer) { _ in
+                if isPlaying {
+                    updateGame(size: geo.size)
+                }
+            }
+        }
+    }
+    
+    func startGame(width: CGFloat) {
+        playerX = width / 2
+        enemies.removeAll()
+        lasers.removeAll()
+        score = 0
+        isGameOver = false
+        isPlaying = true
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+    }
+    
+    func updateGame(size: CGSize) {
+        tickCount += 1
+        let safeWidth = max(100, size.width)
+        
+        if tickCount % 10 == 0 {
+            lasers.append(Laser(x: playerX, y: size.height - 115))
+        }
+        
+        let spawnRate = max(12, 32 - score / 5)
+        if tickCount % spawnRate == 0 {
+            let randomX = CGFloat.random(in: 30...(safeWidth - 30))
+            let enemySize = CGFloat.random(in: 28...48)
+            let speed = CGFloat.random(in: 3.5...6.5) + CGFloat(score) * 0.04
+            enemies.append(Enemy(x: randomX, y: -30, size: enemySize, speed: speed))
+        }
+        
+        for i in lasers.indices {
+            lasers[i].y -= 12
+        }
+        lasers.removeAll { $0.y < -20 }
+        
+        for i in enemies.indices {
+            enemies[i].y += enemies[i].speed
+        }
+        
+        var hitLasers: Set<UUID> = []
+        var destroyedEnemies: Set<UUID> = []
+        
+        for laser in lasers {
+            for enemy in enemies {
+                if abs(laser.x - enemy.x) < enemy.size / 2 + 6 && abs(laser.y - enemy.y) < enemy.size / 2 + 10 {
+                    hitLasers.insert(laser.id)
+                    destroyedEnemies.insert(enemy.id)
+                    score += 1
+                    if score > highScore { highScore = score }
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
+            }
+        }
+        
+        lasers.removeAll { hitLasers.contains($0.id) }
+        enemies.removeAll { destroyedEnemies.contains($0.id) }
+        
+        let playerY = max(100, size.height - 90)
+        for enemy in enemies {
+            if abs(playerX - enemy.x) < enemy.size / 2 + 14 && abs(playerY - enemy.y) < enemy.size / 2 + 14 {
+                isPlaying = false
+                isGameOver = true
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                return
+            }
+        }
+        
+        enemies.removeAll { $0.y > size.height + 40 }
+    }
+}
